@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "brief_id": "sample-brief-x",
+  "yt_storyboarder_version": "0.1.0",
+  "generated_at": "2026-05-08T00:00:00Z",
+  "aspect_ratio": "9:16",
+  "global_style": "Cinematic dark navy palette, 9:16 vertical, no text",
+  "scenes": [
+    {
+      "scene_idx": 1,
+      "label": "Hook",
+      "duration_s": 5,
+      "visual_hint_ko": "오프닝 인서트",
+      "image_prompt": "A cinematic establishing shot, dark navy palette, 9:16 vertical composition, no text or captions in image"
+    },
+    {
+      "scene_idx": 2,
+      "label": "본문",
+      "duration_s": 10,
+      "visual_hint_ko": "데이터 그래프",
+      "image_prompt": "A close-up of a glowing data chart, dramatic red lighting, 9:16 vertical composition, no text or captions in image"
+    },
+    {
+      "scene_idx": 3,
+      "label": "CTA",
+      "duration_s": 5,
+      "visual_hint_ko": "댓글창 클로즈업",
+      "image_prompt": "A closeup of a glowing comment field, deep navy background, 9:16 vertical composition, no text or captions in image"
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+name: Codex PR review
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codex-account-auth
+  cancel-in-progress: false
+
+jobs:
+  codex_review:
+    name: Codex review
+    if: >
+      github.event.issue.pull_request &&
+      contains(github.event.comment.body, '@codex-review')
+    runs-on: [self-hosted, codex]
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    outputs:
+      final_message: ${{ steps.run_codex.outputs.final-message }}
+    steps:
+      - name: Get PR metadata
+        id: pr
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const pull_number = context.payload.issue.number;
+            const { data: pr } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number,
+            });
+
+            core.setOutput('number', String(pull_number));
+            core.setOutput('base_ref', pr.base.ref);
+            core.setOutput('draft', String(pr.draft));
+            core.setOutput('same_repo', String(pr.head.repo.full_name === `${owner}/${repo}`));
+
+      - name: Check out PR merge commit
+        if: steps.pr.outputs.draft == 'false' && steps.pr.outputs.same_repo == 'true'
+        uses: actions/checkout@v5
+        with:
+          ref: refs/pull/${{ steps.pr.outputs.number }}/merge
+          fetch-depth: 0
+
+      - name: Pre-fetch PR base and head
+        if: steps.pr.outputs.draft == 'false' && steps.pr.outputs.same_repo == 'true'
+        run: |
+          git fetch --no-tags origin \
+            ${{ steps.pr.outputs.base_ref }} \
+            +refs/pull/${{ steps.pr.outputs.number }}/head
+
+      - name: Verify Codex runner config
+        if: steps.pr.outputs.draft == 'false' && steps.pr.outputs.same_repo == 'true'
+        env:
+          CODEX_HOME: /Users/kyle/.codex-ci
+          CODEX_REVIEW_PROMPT: /Users/kyle/.codex-ci/prompts/review.md
+        run: |
+          test -s "$CODEX_HOME/auth.json"
+          test -s "$CODEX_REVIEW_PROMPT"
+          jq -e '.auth_mode == "chatgpt" and ((.tokens.refresh_token // "") != "")' "$CODEX_HOME/auth.json" >/dev/null
+
+      - name: Run Codex review
+        if: steps.pr.outputs.draft == 'false' && steps.pr.outputs.same_repo == 'true'
+        id: run_codex
+        uses: openai/codex-action@v1
+        with:
+          codex-home: /Users/kyle/.codex-ci
+          prompt-file: /Users/kyle/.codex-ci/prompts/review.md
+          output-file: codex-output.md
+          safety-strategy: unsafe
+          sandbox: read-only
+
+      - name: Upload Codex output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codex-pr-review-${{ github.event.issue.number }}
+          path: codex-output.md
+          if-no-files-found: ignore
+
+  post_feedback:
+    name: Post Codex feedback
+    needs: codex_review
+    if: needs.codex_review.outputs.final_message != ''
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Comment on PR
+        uses: actions/github-script@v7
+        env:
+          CODEX_FINAL_MESSAGE: ${{ needs.codex_review.outputs.final_message }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const marker = '<!-- codex-pr-review -->';
+            const body = `${marker}\n${process.env.CODEX_FINAL_MESSAGE}`;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+
+            const existing = comments.find((comment) =>
+              comment.user?.type === 'Bot' && comment.body?.startsWith(marker)
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }

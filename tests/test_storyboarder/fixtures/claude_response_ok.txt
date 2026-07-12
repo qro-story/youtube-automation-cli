@@ -1,0 +1,33 @@
+Some leading prose that the model can produce — we strip it.
+
+<output>
+{
+  "schema_version": "1.0",
+  "brief_id": "sample-brief-x",
+  "aspect_ratio": "9:16",
+  "global_style": "Cinematic dark navy and crimson palette, high-contrast volumetric lighting, hyper-realistic financial news graphic insert, 9:16 vertical, no text or captions in image",
+  "scenes": [
+    {
+      "scene_idx": 1,
+      "label": "Hook",
+      "duration_s": 5,
+      "visual_hint_ko": "차분한 풍경 인서트 + 단호한 클로즈업",
+      "image_prompt": "A cinematic still landscape inserts cutting to a dramatic closeup, dark navy palette with red rim lighting, 9:16 vertical composition, no text or captions in image"
+    },
+    {
+      "scene_idx": 2,
+      "label": "본문",
+      "duration_s": 15,
+      "visual_hint_ko": "도시 야경과 데이터 그래프 분할",
+      "image_prompt": "A split-frame composition of a moody city night skyline beside a glowing financial data chart, dark navy with crimson accents, hyper-realistic graphic insert style, 9:16 vertical composition, no text or captions in image"
+    },
+    {
+      "scene_idx": 3,
+      "label": "CTA",
+      "duration_s": 10,
+      "visual_hint_ko": "댓글창 클로즈업 + 좋아요 강조",
+      "image_prompt": "A closeup of a glowing comment field with a like button highlighted, deep navy background and red volumetric glow, hyper-realistic graphic insert, 9:16 vertical composition, no text or captions in image"
+    }
+  ]
+}
+</output>

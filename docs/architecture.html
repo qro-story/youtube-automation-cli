@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>YouTube 영상 제작 자동화 파이프라인 · Architecture</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" />
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --surface: #ffffff;
+    --surface-2: #f9fafb;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --text: #111827;
+    --text-muted: #6b7280;
+    --text-subtle: #9ca3af;
+    --primary: #6366f1;
+    --primary-soft: #eef2ff;
+    --accent: #db2777;
+
+    --done: #15803d;
+    --done-bg: #dcfce7;
+    --done-bd: #86efac;
+    --next: #b45309;
+    --next-bg: #fef3c7;
+    --next-bd: #fcd34d;
+    --planned: #475569;
+    --planned-bg: #f1f5f9;
+    --planned-bd: #cbd5e1;
+    --excl: #b91c1c;
+    --excl-bg: #fee2e2;
+    --excl-bd: #fca5a5;
+
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06);
+    --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.10);
+    --radius: 14px;
+    --radius-sm: 10px;
+
+    --header-h: 64px;
+    --tabs-h: 56px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
+      'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* ---------- Sticky shell ---------- */
+  .shell {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 0 rgba(15, 23, 42, 0.02);
+  }
+
+  /* Top bar (compact) */
+  .topbar {
+    height: var(--header-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    gap: 24px;
+    background:
+      radial-gradient(800px 200px at 0% 0%, rgba(99, 102, 241, 0.08), transparent 60%),
+      radial-gradient(800px 200px at 100% 100%, rgba(219, 39, 119, 0.06), transparent 60%),
+      var(--surface);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .brand .mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #4f46e5 0%, #db2777 100%);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    box-shadow: 0 4px 10px rgba(99, 102, 241, 0.35);
+    flex-shrink: 0;
+  }
+  .brand .title {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    font-size: 0.98rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brand .ver {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: var(--primary-soft);
+    color: var(--primary);
+    border: 1px solid #e0e7ff;
+  }
+  .meta {
+    display: flex;
+    gap: 16px;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+  .meta span::before { content: "·"; margin-right: 12px; opacity: 0.5; }
+  .meta span:first-child::before { content: ""; margin: 0; }
+
+  /* Tabs */
+  .tabs {
+    height: var(--tabs-h);
+    display: flex;
+    align-items: stretch;
+    padding: 0 16px;
+    border-top: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    background: var(--surface);
+  }
+  .tabs::-webkit-scrollbar { height: 4px; }
+  .tabs::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .tab {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    white-space: nowrap;
+    transition: color 0.15s;
+    border-radius: 0;
+  }
+  .tab:hover { color: var(--text); }
+  .tab .num {
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: var(--surface-2);
+    color: var(--text-subtle);
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    transition: all 0.15s;
+  }
+  .tab[aria-selected="true"] {
+    color: var(--primary);
+  }
+  .tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--primary), var(--accent));
+    border-radius: 3px 3px 0 0;
+  }
+  .tab[aria-selected="true"] .num {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+
+  /* ---------- Main panels ---------- */
+  main {
+    flex: 1;
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 36px 28px 64px;
+  }
+
+  .panel {
+    display: none;
+    animation: fadeIn 0.28s ease;
+  }
+  .panel.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .panel-head {
+    margin-bottom: 24px;
+  }
+  .panel-eyebrow {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--primary);
+    margin-bottom: 8px;
+  }
+  .panel-head h2 {
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0 0 8px;
+  }
+  .panel-head .lede {
+    color: var(--text-muted);
+    font-size: 1rem;
+    margin: 0;
+    max-width: 720px;
+  }
+
+  h3 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin: 28px 0 12px;
+  }
+  p { margin: 0 0 14px; }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  ul, ol { padding-left: 20px; }
+  li { margin-bottom: 4px; }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    background: var(--surface-2);
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 22px 24px;
+    border-radius: var(--radius);
+    overflow-x: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.86rem;
+    line-height: 1.65;
+    box-shadow: var(--shadow-md);
+  }
+  pre code { background: transparent; border: none; padding: 0; color: inherit; font-size: inherit; }
+
+  .callout {
+    padding: 16px 20px;
+    border-radius: var(--radius);
+    background: linear-gradient(135deg, var(--primary-soft) 0%, #fdf4ff 100%);
+    border: 1px solid #e0e7ff;
+    margin: 16px 0;
+  }
+  .callout strong { color: var(--primary); }
+
+  /* ---------- Diagram card ---------- */
+  .diagram-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 28px;
+    box-shadow: var(--shadow-sm);
+    overflow-x: auto;
+  }
+  .mermaid { display: flex; justify-content: center; min-height: 200px; }
+
+  /* ---------- Legend ---------- */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .legend-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    border: 1px solid;
+  }
+  .legend-pill .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .legend-pill.done { color: var(--done); background: var(--done-bg); border-color: var(--done-bd); }
+  .legend-pill.done .dot { background: var(--done); }
+  .legend-pill.next { color: var(--next); background: var(--next-bg); border-color: var(--next-bd); }
+  .legend-pill.next .dot { background: var(--next); }
+  .legend-pill.planned { color: var(--planned); background: var(--planned-bg); border-color: var(--planned-bd); }
+  .legend-pill.planned .dot { background: var(--planned); }
+  .legend-pill.excl { color: var(--excl); background: var(--excl-bg); border-color: var(--excl-bd); }
+  .legend-pill.excl .dot { background: var(--excl); }
+
+  /* ---------- Stage cards ---------- */
+  .stages {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 16px;
+  }
+  .stage {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+  .stage:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--border-strong);
+  }
+  .stage-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .stage-num {
+    width: 34px; height: 34px; border-radius: 50%;
+    color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 0.92rem;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    box-shadow: 0 4px 10px rgba(99, 102, 241, 0.3);
+  }
+  .stage[data-status="done"] .stage-num { background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3); }
+  .stage[data-status="next"] .stage-num { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); box-shadow: 0 4px 10px rgba(245, 158, 11, 0.3); }
+  .stage[data-status="planned"] .stage-num { background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%); box-shadow: 0 4px 10px rgba(100, 116, 139, 0.25); }
+  .stage[data-status="excl"] .stage-num { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); box-shadow: 0 4px 10px rgba(239, 68, 68, 0.3); }
+
+  .stage h4 { margin: 8px 0 4px; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; }
+  .stage .subtitle { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 12px; }
+  .stage .io { font-size: 0.82rem; color: var(--text-muted); border-top: 1px dashed var(--border); padding-top: 10px; margin-top: 10px; }
+  .stage .io div { display: flex; gap: 8px; margin-bottom: 4px; }
+  .stage .io .k {
+    flex-shrink: 0; width: 34px; color: var(--text-subtle); font-weight: 700;
+    text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.05em; padding-top: 2px;
+  }
+  .stage .io .v { color: var(--text); }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 999px;
+    font-size: 0.72rem; font-weight: 700; border: 1px solid;
+  }
+  .badge.done { color: var(--done); background: var(--done-bg); border-color: var(--done-bd); }
+  .badge.next { color: var(--next); background: var(--next-bg); border-color: var(--next-bd); }
+  .badge.planned { color: var(--planned); background: var(--planned-bg); border-color: var(--planned-bd); }
+  .badge.excl { color: var(--excl); background: var(--excl-bg); border-color: var(--excl-bd); }
+
+  /* ---------- Tables ---------- */
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th {
+    background: var(--surface-2);
+    font-weight: 700; font-size: 0.78rem; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface-2); }
+
+  /* ---------- Decisions ---------- */
+  .decisions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+  }
+  .decision {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    box-shadow: var(--shadow-sm);
+    position: relative;
+    overflow: hidden;
+  }
+  .decision::before {
+    content: "";
+    position: absolute; top: 0; left: 0;
+    width: 4px; height: 100%;
+    background: linear-gradient(180deg, var(--primary), var(--accent));
+  }
+  .decision h4 { margin: 0 0 8px; font-size: 1rem; font-weight: 700; color: var(--primary); }
+  .decision p { font-size: 0.92rem; }
+  .decision ul { font-size: 0.92rem; }
+
+  /* ---------- Status ---------- */
+  .status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .status-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    box-shadow: var(--shadow-sm);
+  }
+  .status-card .badge { margin-bottom: 12px; }
+  .status-card h4 { margin: 0 0 10px; font-size: 1.05rem; }
+  .status-card ul { margin: 6px 0 0; font-size: 0.92rem; }
+
+  /* ---------- Hints ---------- */
+  .hint {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    box-shadow: var(--shadow-md);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 40;
+  }
+  .hint kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-size: 0.72rem;
+    color: var(--text);
+  }
+
+  @media (max-width: 720px) {
+    .meta { display: none; }
+    .topbar { padding: 0 16px; }
+    main { padding: 24px 18px 56px; }
+    .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">▶</div>
+      <span class="title">YouTube 영상 제작 자동화 파이프라인</span>
+      <span class="ver">v0.1</span>
+    </div>
+    <div class="meta">
+      <span>9-Stage Pipeline</span>
+      <span>Updated 2026-05-08</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="섹션 탭">
+    <button class="tab" role="tab" data-tab="overview" aria-selected="true"><span class="num">01</span>개요</button>
+    <button class="tab" role="tab" data-tab="pipeline" aria-selected="false"><span class="num">02</span>파이프라인</button>
+    <button class="tab" role="tab" data-tab="stages" aria-selected="false"><span class="num">03</span>단계 상세</button>
+    <button class="tab" role="tab" data-tab="dataflow" aria-selected="false"><span class="num">04</span>데이터 흐름</button>
+    <button class="tab" role="tab" data-tab="stack" aria-selected="false"><span class="num">05</span>기술 스택</button>
+    <button class="tab" role="tab" data-tab="decisions" aria-selected="false"><span class="num">06</span>설계 결정</button>
+    <button class="tab" role="tab" data-tab="status" aria-selected="false"><span class="num">07</span>현재 상황</button>
+    <button class="tab" role="tab" data-tab="future" aria-selected="false"><span class="num">08</span>향후 확장</button>
+    <button class="tab" role="tab" data-tab="layout" aria-selected="false"><span class="num">09</span>레이아웃</button>
+  </nav>
+</div>
+
+<main>
+
+  <!-- 01. 개요 -->
+  <section class="panel active" id="overview" role="tabpanel">
+    <div class="panel-head">
+      <span class="panel-eyebrow">Section 01</span>
+      <h2>개요</h2>
+      <p class="lede">검색어 한 줄 → 완성된 YouTube 영상까지를 자동화하는 9단계 파이프라인. 각 단계는 명확한 입출력 계약을 가진 독립 모듈이며, 앞 단계의 출력을 뒷 단계가 입력으로 받는다.</p>
+    </div>
+
+    <p>목표는 <strong>"AI가 영상 만들어줘" 한마디로 시청 가능한 결과물</strong>이 나오는 것.</p>
+
+    <div class="callout">
+      <strong>예외</strong> — Stage 8 (업로드) 의 OAuth 사용자 토큰 의존 부분은 자동화 한계로 보류. Stage 6 (편집) 은 Remotion 으로 코드 합성 자동화 완료.
+    </div>
+
+    <h3>한 페이지 요약</h3>
+    <ul>
+      <li><strong>입력</strong>: 검색어 한 줄 (예: "AI 뉴스")</li>
+      <li><strong>출력</strong>: YouTube에 업로드 가능한 final.mp4 + 썸네일 PNG (Stage 8 업로드는 수동)</li>
+      <li><strong>구조</strong>: Stage 0~8, 각 단계 파일 in / 파일 out</li>
+      <li><strong>현재 진행</strong>: Stage 0~7 main 머지 완료 (검색어 → final.mp4 + thumbnail). Stage 8 (업로드) 만 자동화 제외.</li>
+    </ul>
+  </section>
+
+  <!-- 02. 파이프라인 -->
+  <section class="panel" id="pipeline" role="tabpanel">
+    <div class="panel-head">
+      <span class="panel-eyebrow">Section 02</span>
+      <h2>전체 파이프라인 (한눈에 보기)</h2>
+      <p class="lede">9단계의 데이터 흐름. 각 단계는 이전 단계의 산출물(파일)을 입력으로 받는다.</p>
+    </div>
+
+    <div class="legend">
+      <span class="legend-pill done"><span class="dot"></span>✅ 완료</span>
+      <span class="legend-pill next"><span class="dot"></span>🔜 다음 단계</span>
+      <span class="legend-pill planned"><span class="dot"></span>📋 계획됨</span>
+      <span class="legend-pill excl"><span class="dot"></span>⚠️ 제외 / 대체</span>
+    </div>
+
+    <div class="diagram-card">
+      <div class="mermaid">
+flowchart TB
+    User([사용자]) -->|"검색어"| S0
+
+    subgraph DONE["✅ 완료"]
+        S0["<b>Stage 0: 크롤러</b><br/>yt-scraper<br/>검색어 → viral 후보 30개"]
+        S1["<b>Stage 1: 벤치마킹</b><br/>yt-benchmarker<br/>30개 영상 분석 → brief"]
+        S2["<b>Stage 2: 대본</b><br/>yt-scriptwriter<br/>brief → 씬 단위 마크다운 대본"]
+        S3["<b>Stage 3: 음성+자막</b><br/>yt-tts<br/>대본 → audio.mp3 + subtitles.srt"]
+        S4["<b>Stage 4: 스토리보드</b><br/>yt-storyboarder<br/>대본 → 씬별 영어 image_prompt JSON"]
+        S5["<b>Stage 5: 이미지 생성</b><br/>yt-imager<br/>storyboard → 씬별 PNG"]
+        S6["<b>Stage 6: 편집</b><br/>yt-editor (Remotion)<br/>PNG + audio + SRT → final.mp4"]
+        S7["<b>Stage 7: 썸네일</b><br/>yt-thumbnailer<br/>brief + script → thumbnail PNG"]
+    end
+
+    subgraph EXCL["⚠️ 제외 / 대체"]
+        S8["<b>Stage 8: 업로드</b><br/>최종 영상 → YouTube<br/>(OAuth 수동)"]
+    end
+
+    S0 -->|"candidates JSON"| S1
+    S1 -->|"brief JSON"| S2
+    S1 -->|"brief"| S7
+    S2 -->|"대본 텍스트"| S3
+    S2 -->|"대본 텍스트"| S4
+    S2 -->|"대본"| S7
+    S4 -->|"이미지 프롬프트"| S5
+    S3 -->|"오디오 + SRT"| S6
+    S5 -->|"PNG 이미지"| S6
+    S6 -->|"final.mp4"| S8
+    S7 -->|"썸네일"| S8
+    S8 -->|"업로드"| YT([YouTube])
+
+    classDef doneStyle fill:#dcfce7,stroke:#16a34a,color:#14532d,stroke-width:2px
+    classDef exclStyle fill:#fee2e2,stroke:#dc2626,color:#7f1d1d,stroke-width:2px
+
+    class S0,S1,S2,S3,S4,S5,S6,S7 doneStyle
+    class S8 exclStyle
+      </div>
+    </div>
+  </section>
+
+  <!-- 03. 단계 상세 -->
+  <section class="panel" id="stages" role="tabpanel">
+    <div class="panel-head">
+      <span class="panel-eyebrow">Section 03</span>
+      <h2>단계별 상세</h2>
+      <p class="lede">각 단계는 독립 모듈로 구현되며, 이전 단계의 산출물을 입력으로 받는다.</p>
+    </div>
+
+    <div class="legend">
+      <span class="legend-pill done"><span class="dot"></span>✅ 완료</span>
+      <span class="legend-pill next"><span class="dot"></span>🔜 다음</span>
+      <span class="legend-pill planned"><span class="dot"></span>📋 계획</span>
+      <span class="legend-pill excl"><span class="dot"></span>⚠️ 대체</span>
+    </div>
+
+    <div class="stages">
+      <article class="stage" data-status="done">
+        <div class="stage-head"><div class="stage-num">0</div><span class="badge done">✅ 완료</span></div>
+        <h4>크롤러 <code>yt-scraper</code></h4>
+        <div class="subtitle">YouTube Data API v3 + Python</div>
+        <div class="io">
+          <div><span class="k">IN</span><span class="v">검색어 (string)</span></div>
+          <div><span class="k">OUT</span><span class="v"><code>output/&lt;query&gt;__&lt;ts&gt;.json</code> · top 30 viral 후보</span></div>
+        </div>
+      </article>
+
+      <article class="stage" data-status="done">
+        <div class="stage-head"><div class="stage-num">1</div><span class="badge done">✅ 완료</span></div>
+        <h4>벤치마킹 분석 <code>yt-benchmarker</code></h4>
+        <div class="subtitle">Claude CLI + youtube-transcript-api</div>
+        <div class="io">
+          <div><span class="k">IN</span><span class="v">Stage 0 JSON</span></div>
+          <div><span class="k">OUT</span><span class="v"><code>output/stage1/&lt;id&gt;/brief.json</code> + brief.md + patterns.json</span></div>
+        </div>
+      </article>
+
+      <article class="stage" data-status="done">
+        <div class="stage-head"><div class="stage-num">2</div><span class="badge done">✅ 완료</span></div>
+        <h4>대본 작성 <code>yt-scriptwriter</code></h4>
+        <div class="subtitle">Claude CLI (one-shot)</div>
+        <div class="io">
+          <div><span class="k">IN</span><span class="v">Stage 1 brief.json</span></div>
+          <div><span class="k">OUT</span><span class="v"><code>output/stage2/&lt;id&gt;/script.md</code> + meta.json</span></div>
+        </div>
+      </article>
+
+      <article class="stage" data-status="done">
+        <div class="stage-head"><div class="stage-num">3</div><span class="badge done">✅ 완료</span></div>
+        <h4>음성 + 자막 <code>yt-tts</code></h4>
+        <div class="subtitle">OpenAI TTS + Whisper alignment</div>
+        <div class="io">
+          <div><span class="k">IN</span><span class="v">Stage 2 script.md</span></div>
+          <div><span class="k">OUT</span><span class="v"><code>audio.mp3</code> + <code>subtitles.srt</code> + meta.json</span></div>
+        </div>
+      </article>
+
+      <article class="stage" data-status="done">
+        <div class="stage-head"><div class="stage-num">4</div><span class="badge done">✅ 완료</span></div>
+        <h4>스토리보드 <code>yt-storyboarder</code></h4>
+        <div class="subtitle">Claude CLI (one-shot)</div>
+        <div class="io">
+          <div><span class="k">IN</span><span class="v">Stage 2 script.md</span></div>
+          <div><span class="k">OUT</span><span class="v"><code>output/stage4/&lt;id&gt;/storyboard.json</code> + meta.json</span></div>
+        </div>
+      </article>
+
+      <article class="stage" data-status="done">
+        <div class="stage-head"><div class="stage-num">5</div><span class="badge done">✅ 완료</span></div>
+        <h4>이미지 생성 <code>yt-imager</code></h4>
+        <div class="subtitle">OpenAI gpt-image-2</div>
+        <div class="io">
+          <div><span class="k">IN</span><span class="v">Stage 4 <code>storyboard.json</code></span></div>
+          <div><span class="k">OUT</span><span class="v"><code>output/stage5/&lt;id&gt;/scenes/*.png</code> + <code>manifest.json</code></span></div>
+        </div>
+      </article>
+
+      <article class="stage" data-status="done">
+        <div class="stage-head"><div class="stage-num">6</div><span class="badge done">✅ 완료</span></div>
+        <h4>편집 (조립) <code>yt-editor</code></h4>
+        <div class="subtitle">Remotion (React)</div>
+        <div class="io">
+          <div><span class="k">IN</span><span class="v">Stages 3·5 산출물</span></div>
+          <div><span class="k">OUT</span><span class="v"><code>output/stage6/&lt;id&gt;/final.mp4</code> + subtitles.srt + meta.json</span></div>
+        </div>
+      </article>
+
+      <article class="stage" data-status="done">
+        <div class="stage-head"><div class="stage-num">7</div><span class="badge done">✅ 완료</span></div>
+        <h4>썸네일 <code>yt-thumbnailer</code></h4>
+        <div class="subtitle">Claude CLI + OpenAI gpt-image-2 (16:9 1536×1024)</div>
+        <div class="io">
+          <div><span class="k">IN</span><span class="v">Stage 1 brief + Stage 2 script.md</span></div>
+          <div><span class="k">OUT</span><span class="v"><code>output/stage7/&lt;id&gt;/{variants/*.png, manifest.json}</code> · main 5+sub 3 한국어 텍스트 후보 + PNG 3 variant</span></div>
+        </div>
+      </article>
+
+      <article class="stage" data-status="excl">
+        <div class="stage-head"><div class="stage-num">8</div><span class="badge excl">⚠️ 자동화 제외</span></div>
+        <h4>업로드 (수동)</h4>
+        <div class="subtitle">YouTube Data API v3 (videos.insert) — OAuth 사용자 토큰 필요</div>
+        <div class="io">
+          <div><span class="k">IN</span><span class="v">Stage 6 final.mp4 + Stage 7 thumbnail + 메타</span></div>
+          <div><span class="k">OUT</span><span class="v">YouTube 영상 ID + URL (사람이 업로드)</span></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 04. 데이터 흐름 -->
+  <section class="panel" id="dataflow" role="tabpanel">
+    <div class="panel-head">
+      <span class="panel-eyebrow">Section 04</span>
+      <h2>데이터 흐름 — 단계 간 계약</h2>
+      <p class="lede">각 단계의 입출력은 JSON 또는 표준 미디어 파일로 명확히 규정된다. 이 계약을 지키면 단계를 독립적으로 개발/교체/병렬화 가능.</p>
+    </div>
+
+<pre><code>[사용자 입력]
+   keyword: "AI 뉴스"
+   ↓
+┌──────────────────────────────────────────────────┐
+│ Stage 0: 크롤러                                   │
+│   IN:  keyword + 옵션                              │
+│   OUT: output/AI_뉴스__20260507.json              │
+│        { candidates: [{rank, video_id, title,   │
+│           channel, views, outlier_score, ...}] } │
+└──────────────────────────────────────────────────┘
+   ↓
+┌──────────────────────────────────────────────────┐
+│ Stage 1: 벤치마킹 분석                              │
+│   IN:  Stage 0 JSON                              │
+│   OUT: brief JSON                                │
+│        { proposed_title, hook, structure,        │
+│          target_length_s, topic_angle, ...,      │
+│          analysis: { patterns, evidence }  }     │
+└──────────────────────────────────────────────────┘
+   ↓
+┌──────────────────────────────────────────────────┐
+│ Stage 2: 대본                                     │
+│   IN:  brief JSON                                │
+│   OUT: script.md (씬 단위 마크다운)                 │
+└──────────────────────────────────────────────────┘
+   ├─→ Stage 3 (음성+자막)        ─┐
+   ├─→ Stage 4 (스토리보드) → Stage 5 (이미지) ─┐
+   └─→ Stage 7 (썸네일, brief+script 입력) ─────┐
+                                                │
+       Stage 3 + Stage 5  ──→  [Stage 6: 조립]  │
+                                  │             │
+                                  ↓             ↓
+                              final.mp4   thumbnail.png
+                                  └──── + ──────┘
+                                         ↓
+                                 [Stage 8: 업로드 — 수동]
+                                         ↓
+                                [YouTube 영상 게시]</code></pre>
+  </section>
+
+  <!-- 05. 기술 스택 -->
+  <section class="panel" id="stack" role="tabpanel">
+    <div class="panel-head">
+      <span class="panel-eyebrow">Section 05</span>
+      <h2>기술 스택</h2>
+      <p class="lede">공통 도구와 단계별 외부 의존.</p>
+    </div>
+
+    <h3>공통</h3>
+    <ul>
+      <li><strong>언어</strong>: Python 3.10+</li>
+      <li><strong>LLM 호출</strong>: Claude CLI (<code>claude -p</code>) — 별도 API key 관리 불필요, Claude Code 구독 활용</li>
+      <li><strong>패키지 관리</strong>: <code>pyproject.toml</code> (각 sub-project별 분리)</li>
+      <li><strong>테스트</strong>: pytest + TDD</li>
+      <li><strong>저장</strong>: 단계별 산출물은 <code>output/&lt;stage&gt;/&lt;run_id&gt;/</code> 디렉토리에 파일로 저장 (단계 간 통신은 파일 기반)</li>
+    </ul>
+
+    <h3>Stage별 외부 의존</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width: 80px;">Stage</th><th>외부 의존</th></tr></thead>
+        <tbody>
+          <tr><td>0</td><td>YouTube Data API v3, SQLite (캐시)</td></tr>
+          <tr><td>1</td><td>Claude CLI, <code>youtube-transcript-api</code></td></tr>
+          <tr><td>2</td><td>Claude CLI</td></tr>
+          <tr><td>3</td><td>OpenAI TTS API + Whisper API (alignment), SQLite (캐시 — tts/align 분리). <code>--engine</code> choice 에 elevenlabs/google/azure 등록만 되어있고 현재는 OpenAI 만 구현</td></tr>
+          <tr><td>4</td><td>Claude CLI (oneshot, <code>yt_benchmarker.claude_runner</code> 재사용), SQLite (storyboard_oneshot 캐시, 7일 TTL)</td></tr>
+          <tr><td>5</td><td>OpenAI Images API (<code>gpt-image-2</code>), SQLite (이미지 sha256 캐시, 30일 TTL)</td></tr>
+          <tr><td>6</td><td><strong>Remotion</strong> (코드 기반 영상 합성) 또는 FFmpeg</td></tr>
+          <tr><td>7</td><td>Claude CLI + 이미지 생성 API</td></tr>
+          <tr><td>8</td><td>YouTube Data API v3 (OAuth 2.0 필요 — Stage 0의 단순 API key와 다름)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 06. 설계 결정 -->
+  <section class="panel" id="decisions" role="tabpanel">
+    <div class="panel-head">
+      <span class="panel-eyebrow">Section 06</span>
+      <h2>핵심 설계 결정</h2>
+      <p class="lede">아키텍처 핵심 4가지 선택. 각 결정은 이유와 트레이드오프를 함께 기록한다.</p>
+    </div>
+
+    <div class="decisions">
+      <article class="decision">
+        <h4>1. 단계 분리 (Pipeline of Files)</h4>
+        <p>각 단계는 <strong>파일 in / 파일 out</strong> 으로만 다음 단계와 통신한다.</p>
+        <p><strong>장점</strong></p>
+        <ul>
+          <li>단계 독립 개발/테스트 가능</li>
+          <li>중간 산출물 직접 검수 가능 (사람이 brief 보고 수정 가능)</li>
+          <li>단계 교체 자유 (TTS 엔진 바꿔도 Stage 2/4 영향 없음)</li>
+        </ul>
+        <p><strong>단점</strong> — 단계 사이 latency. 작은 영상에 약간 비효율 (큰 문제 아님).</p>
+      </article>
+
+      <article class="decision">
+        <h4>2. CapCut 제외 → Remotion 대체</h4>
+        <p>CapCut은 공식 자동화 API 부재. <strong>Remotion</strong> (React 기반 영상 합성)으로 대체:</p>
+        <ul>
+          <li>코드(JSX)로 영상 정의 → CI에서 렌더링 가능</li>
+          <li>Stages 3·5·7 산출물을 props로 받아 조립</li>
+          <li>FFmpeg는 백엔드에서 자동 실행</li>
+        </ul>
+        <p>이 결정은 6단계 sub-project로 들어갈 때 다시 확인.</p>
+      </article>
+
+      <article class="decision">
+        <h4>3. Claude CLI 우선</h4>
+        <p>LLM 호출이 필요한 단계 (1·2·4·7)는 모두 <strong>Claude CLI</strong> 활용:</p>
+        <ul>
+          <li>API key 관리 불필요 (Claude Code 구독으로 통합)</li>
+          <li>모델 선택은 CLI 설정으로 일괄 관리</li>
+          <li>subprocess 호출만 하면 끝 → 간단한 통합</li>
+        </ul>
+        <p>API 호출 형태가 필요해지면 Anthropic SDK로 전환 가능.</p>
+      </article>
+
+      <article class="decision">
+        <h4>4. 단계별 sub-project 분리</h4>
+        <p>각 단계는 <strong>독립된 Python 패키지</strong>: <code>yt-scraper</code> (Stage 0), <code>yt-benchmarker</code> (Stage 1), <code>yt-scriptwriter</code> (Stage 2), <code>yt-tts</code> (Stage 3), <code>yt-storyboarder</code> (Stage 4), <code>yt-imager</code> (Stage 5), <code>yt-editor</code> (Stage 6, + <code>remotion/</code> Node 합성기), <code>yt-thumbnailer</code> (Stage 7).</p>
+        <p><strong>이유</strong></p>
+        <ul>
+          <li>의존성 격리 (TTS 라이브러리가 크롤러에 들어갈 이유 없음)</li>
+          <li>brainstorming → spec → plan → 구현 사이클 깔끔</li>
+          <li>향후 microservice 분리 쉬움</li>
+        </ul>
+        <p>각 단계는 <strong>CLI 진입점</strong> 또는 <strong>Python 함수</strong>로 사용 가능.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- 07. 현재 상황 -->
+  <section class="panel" id="status" role="tabpanel">
+    <div class="panel-head">
+      <span class="panel-eyebrow">Section 07</span>
+      <h2>현재 상황 — 어디까지 와 있나</h2>
+      <p class="lede">2026-05-09 기준 진행 상황 — Stage 0~7 모두 main 머지 완료. Stage 8 (업로드) 만 자동화 제외.</p>
+    </div>
+
+    <div class="status-grid">
+      <div class="status-card">
+        <span class="badge done">✅ Stage 0 완료 (2026-05-07)</span>
+        <h4><code>yt-scraper</code> 패키지</h4>
+        <ul>
+          <li>검색어 → KR + US 시장 viral 후보 top 30 추출</li>
+          <li>Channel-relative outlier scoring (작은 채널 잭팟 영상 식별)</li>
+          <li>SQLite TTL 캐시로 quota 절약 (cold ~480 → warm ~400 units)</li>
+          <li>자동 테스트 통과 + 실제 API smoke test 검증</li>
+        </ul>
+        <p style="margin-top: 12px; font-size: 0.88rem;">📁 산출물: <code>output/&lt;query&gt;__&lt;ts&gt;.json</code></p>
+      </div>
+
+      <div class="status-card">
+        <span class="badge done">✅ Stage 1 완료 (2026-05-07)</span>
+        <h4><code>yt-benchmarker</code> 패키지</h4>
+        <ul>
+          <li>Stage 0 JSON → 자막 (+옵션 댓글) 수집 → Two-pass LLM 분석</li>
+          <li>Pass 1 패턴 추출 (캐시 7일) + Pass 2 brief 생성</li>
+          <li>Claude CLI subprocess wrapper + <code>&lt;output&gt;...&lt;/output&gt;</code> 마커 추출</li>
+          <li><code>--top N</code> 으로 표본 축소, <code>--skip-pass1</code> 로 brief 재생성</li>
+          <li>자동 테스트 통과 + 실제 통합 검증 (brief.json)</li>
+        </ul>
+        <p style="margin-top: 12px; font-size: 0.88rem;">📁 산출물: <code>output/stage1/&lt;id&gt;/brief.json</code> + brief.md + patterns.json</p>
+      </div>
+
+      <div class="status-card">
+        <span class="badge done">✅ Stage 2 완료 (2026-05-07)</span>
+        <h4><code>yt-scriptwriter</code> 패키지</h4>
+        <ul>
+          <li>Stage 1 brief.json → 씬 단위 마크다운 대본 (script.md)</li>
+          <li>one-shot Claude CLI (향후 per_scene / hybrid strategy 확장 길)</li>
+          <li>traceability 헤더 + 영상/씬 메타 주석 self-contained</li>
+          <li>형식 검증 + 위반 시 1회 retry (마커 누락 / 형식 오류)</li>
+          <li>사람 검수 흐름 — script.md 직접 수정 후 Stage 3 으로</li>
+        </ul>
+        <p style="margin-top: 12px; font-size: 0.88rem;">📁 산출물: <code>output/stage2/&lt;id&gt;/script.md</code> + meta.json</p>
+      </div>
+
+      <div class="status-card">
+        <span class="badge done">✅ Stage 3 완료 (2026-05-08)</span>
+        <h4><code>yt-tts</code> 패키지</h4>
+        <ul>
+          <li>script.md → audio.mp3 + subtitles.srt + meta.json</li>
+          <li>OpenAI TTS (voice 6 / model 2 / speed 0.25~4.0) + Whisper forced alignment</li>
+          <li>tts / alignment 캐시 분리 — voice 변경 시 alignment 만 재실행</li>
+          <li>SRT 자동 줄바꿈 (한국어 15자 / 영문 35자)</li>
+          <li>±15% 길이 검증 — 초과 시 stderr 경고 (exit 0)</li>
+          <li>E2E: 검색어 "주식 투자" → audio.mp3 (86.6s, $0.03 / tts-1-hd)</li>
+        </ul>
+        <p style="margin-top: 12px; font-size: 0.88rem;">📁 산출물: <code>output/stage3/&lt;id&gt;/{audio.mp3, subtitles.srt, meta.json}</code></p>
+      </div>
+
+      <div class="status-card">
+        <span class="badge done">✅ Stage 4 완료 (2026-05-08)</span>
+        <h4><code>yt-storyboarder</code> 패키지</h4>
+        <ul>
+          <li>Stage 2 script.md → 씬별 영어 image_prompt 가 담긴 storyboard.json</li>
+          <li>Claude CLI oneshot — 마커 추출 + JSON parse + 형식 검증 통합 retry 1회</li>
+          <li>script_hash 단일 키 SQLite 캐시 (7일 TTL)</li>
+          <li>aspect_ratio 자동 도출 (target_type=short → 9:16, 그 외 → 16:9)</li>
+          <li>한글 텍스트는 이미지에 굽지 않음 (<code>no text or captions</code>) — Stage 6 Remotion 별도 레이어</li>
+          <li>자동 테스트 56 PASS + 실 통합 (주식-투자 brief 6씬, 영어 prompt 100% + 9:16 + dark navy/crimson 톤 일관)</li>
+        </ul>
+        <p style="margin-top: 12px; font-size: 0.88rem;">📁 산출물: <code>output/stage4/&lt;id&gt;/{storyboard.json, meta.json}</code></p>
+      </div>
+
+      <div class="status-card">
+        <span class="badge done">✅ Stage 5 완료 (2026-05-08)</span>
+        <h4><code>yt-imager</code> 패키지</h4>
+        <ul>
+          <li>Stage 4 <code>storyboard.json</code> → 씬별 PNG (씬당 1장) + <code>manifest.json</code></li>
+          <li>OpenAI gpt-image-2 호출 (medium quality 기본), <code>ImageEngine</code> ABC + <code>GptImage2Engine</code> 첫 구현</li>
+          <li>통합 retry 1회 (rate limit / 5xx / timeout)</li>
+          <li><code>data/stage5_cache.db</code> 인덱스 + <code>data/stage5_cache/images/&lt;sha256&gt;.png</code> 분리 캐시 (30일 TTL)</li>
+          <li><code>--scenes "1,3-5"</code> 부분 재생성 + manifest merge</li>
+          <li>자동 테스트 62 PASS + 실 API 통합 검증 (주식-투자 6 씬, medium 9:16, ~$0.50, ~4.6분)</li>
+        </ul>
+        <p style="margin-top: 12px; font-size: 0.88rem;">📁 산출물: <code>output/stage5/&lt;id&gt;/scenes/*.png</code> + <code>manifest.json</code></p>
+      </div>
+
+      <div class="status-card">
+        <span class="badge done">✅ Stage 6 완료 (2026-05-09)</span>
+        <h4><code>yt-editor</code> 패키지 + Remotion</h4>
+        <ul>
+          <li>Stage 3 audio/SRT + Stage 5 PNG → final.mp4 (9:16 기본 / 16:9 blur-fill)</li>
+          <li>Remotion 4.x — KenBurnsImage (다중 phase) + BlurFillBackground + AnimatedSubtitle (fade/slide) + SceneSequence (crossfade)</li>
+          <li>Python 8 모듈 (config, inputs, timing, srt, props, render, output, cli) → Node subprocess 오케스트레이션</li>
+          <li>Chromium <code>file://</code> 거부 우회: <code>staticFile()</code> + <code>--public-dir</code> + PNG/audio hardlink</li>
+          <li>자동 테스트 60 PASS (57 unit + 3 e2e <code>npx remotion render</code>) + 실 통합 검증 (주식-투자 6 씬 / 9:16 draft → 720×1280, 76.6s 렌더, audio/video sync OK)</li>
+          <li>PR #6 (본구현) + PR #8 (Stage 3↔5↔6 schema 정합 fix) 머지 완료</li>
+        </ul>
+        <p style="margin-top: 12px; font-size: 0.88rem;">📁 산출물: <code>output/stage6/&lt;id&gt;/{final.mp4, subtitles.srt, meta.json}</code></p>
+      </div>
+
+      <div class="status-card">
+        <span class="badge done">✅ Stage 7 완료 (2026-05-09)</span>
+        <h4><code>yt-thumbnailer</code> 패키지</h4>
+        <ul>
+          <li>Stage 1 brief + Stage 2 script.md → main 5 + sub 3 한국어 텍스트 후보 + PNG 3 variant</li>
+          <li>Claude CLI 텍스트 생성 + OpenAI gpt-image-2 16:9 native 1536×1024</li>
+          <li><code>yt_imager.engines.GptImage2Engine</code> + <code>yt_scraper.cache.Cache</code> 재사용 (코드 일관성)</li>
+          <li>자동 테스트 64 PASS + PR #5 머지 완료</li>
+        </ul>
+        <p style="margin-top: 12px; font-size: 0.88rem;">📁 산출물: <code>output/stage7/&lt;id&gt;/{variants/*.png, manifest.json}</code></p>
+      </div>
+
+      <div class="status-card">
+        <span class="badge excl">⚠️ Stage 8 자동화 제외</span>
+        <h4>업로드는 수동</h4>
+        <p style="font-size: 0.92rem;">YouTube Data API v3 <code>videos.insert</code> 가 OAuth 2.0 사용자 토큰을 요구해서 헤드리스 자동화 범위에서 제외. Stage 6 final.mp4 + Stage 7 thumbnail 을 사람이 직접 업로드.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 08. 향후 확장 -->
+  <section class="panel" id="future" role="tabpanel">
+    <div class="panel-head">
+      <span class="panel-eyebrow">Section 08</span>
+      <h2>향후 확장 — 단일 영상을 넘어</h2>
+      <p class="lede">Stage 1~8 완성 후 추가 검토할 후보.</p>
+    </div>
+
+    <div class="stages" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+      <article class="stage">
+        <div class="stage-head"><div class="stage-num" style="background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); box-shadow: 0 4px 10px rgba(6, 182, 212, 0.3);">📺</div></div>
+        <h4>시리즈 자동화</h4>
+        <div class="subtitle">한 주제 → 5~10개 영상 자동 생산</div>
+      </article>
+      <article class="stage">
+        <div class="stage-head"><div class="stage-num" style="background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); box-shadow: 0 4px 10px rgba(249, 115, 22, 0.3);">🧪</div></div>
+        <h4>A/B 자동 테스트</h4>
+        <div class="subtitle">제목/썸네일 변형 여러 개 → CTR 비교</div>
+      </article>
+      <article class="stage">
+        <div class="stage-head"><div class="stage-num" style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); box-shadow: 0 4px 10px rgba(139, 92, 246, 0.3);">📈</div></div>
+        <h4>트렌드 모니터링</h4>
+        <div class="subtitle">Stage 0를 매일 스케줄러로 → viral 시계열 축적</div>
+      </article>
+      <article class="stage">
+        <div class="stage-head"><div class="stage-num" style="background: linear-gradient(135deg, #ec4899 0%, #db2777 100%); box-shadow: 0 4px 10px rgba(236, 72, 153, 0.3);">🖥️</div></div>
+        <h4>웹 대시보드</h4>
+        <div class="subtitle">brief 검수, 히스토리 조회, 제작 큐 관리</div>
+      </article>
+    </div>
+
+    <p style="margin-top: 20px;">이 확장은 Stage 1~8이 일단 한 번 완성된 뒤 추가.</p>
+  </section>
+
+  <!-- 09. 디렉토리 레이아웃 -->
+  <section class="panel" id="layout" role="tabpanel">
+    <div class="panel-head">
+      <span class="panel-eyebrow">Section 09</span>
+      <h2>디렉토리 레이아웃</h2>
+      <p class="lede">현재 단일 패키지 구조 + 향후 모노레포 분리 계획.</p>
+    </div>
+
+<pre><code>youtube-automation/             # 단일 모노레포
+├── CLAUDE.md                   # 프로젝트 가이드 (각 stage README 규칙 등)
+├── docs/
+│   ├── ARCHITECTURE.md         # ← 마크다운 원본
+│   ├── architecture.html       # ← 이 HTML 문서
+│   ├── specs/                  # 단계별 설계 spec
+│   │   ├── 2026-05-07-step0-viral-crawler-design.md
+│   │   ├── 2026-05-07-stage1-benchmarker-design.md
+│   │   ├── 2026-05-07-stage2-scriptwriter-design.md
+│   │   ├── 2026-05-07-stage3-tts-design.md
+│   │   ├── 2026-05-08-stage4-storyboarder-design.md
+│   │   ├── 2026-05-08-stage5-imager-design.md
+│   │   ├── 2026-05-09-stage6-editor-design.md
+│   │   └── 2026-05-09-stage7-thumbnailer-design.md
+│   └── plans/                  # 단계별 구현 plan
+│       ├── 2026-05-07-step0-viral-crawler.md
+│       ├── 2026-05-07-stage1-benchmarker.md
+│       ├── 2026-05-07-stage2-scriptwriter.md
+│       ├── 2026-05-07-stage3-tts.md
+│       ├── 2026-05-08-stage4-storyboarder.md
+│       ├── 2026-05-08-stage5-imager.md
+│       ├── 2026-05-09-stage6-editor.md
+│       └── 2026-05-09-stage7-thumbnailer.md
+│
+├── pyproject.toml              # 단일 패키지 + 8 entry points
+│                               #   yt-scraper / yt-benchmarker / yt-scriptwriter
+│                               #   / yt-tts / yt-storyboarder / yt-imager
+│                               #   / yt-editor / yt-thumbnailer
+├── remotion/                   # Stage 6 Node 합성기 (Remotion 4.x + React 18 + TS)
+│   ├── package.json            #   scripts: build / preview (Studio)
+│   └── src/                    #   Root, MainVideo, KenBurnsImage, BlurFillBackground,
+│                               #          AnimatedSubtitle, SceneSequence, HighlightOverlay
+├── src/
+│   ├── yt_scraper/             # Stage 0 (+ README.md)
+│   ├── yt_benchmarker/         # Stage 1 (+ README.md)
+│   ├── yt_scriptwriter/        # Stage 2 (+ README.md)
+│   ├── yt_tts/                 # Stage 3 (+ README.md)
+│   ├── yt_storyboarder/        # Stage 4 (+ README.md, prompts/)
+│   ├── yt_imager/              # Stage 5 (+ README.md, engines/)
+│   ├── yt_editor/              # Stage 6 (+ README.md) — Remotion subprocess 오케스트레이션
+│   └── yt_thumbnailer/         # Stage 7 (+ README.md)
+├── tests/
+│   ├── test_*.py               # Stage 0 단위 + e2e
+│   ├── test_benchmarker/       # Stage 1
+│   ├── test_scriptwriter/      # Stage 2
+│   ├── test_tts/               # Stage 3
+│   ├── test_storyboarder/      # Stage 4
+│   ├── test_imager/            # Stage 5 (62 tests)
+│   ├── test_editor/            # Stage 6 (60 tests; @pytest.mark.integration e2e 포함)
+│   └── test_thumbnailer/       # Stage 7 (64 tests)
+├── data/                       # SQLite 캐시 (gitignore)
+│   ├── cache.db                # Stage 0
+│   ├── stage1_cache.db
+│   ├── stage2_cache.db
+│   ├── stage3_cache.db         # tts_openai / align_whisper 네임스페이스
+│   ├── stage3_cache/audio/     # audio bytes 파일 캐시
+│   ├── stage4_cache.db         # storyboard_oneshot 네임스페이스
+│   ├── stage5_cache.db         # image_gpt_image_2 네임스페이스
+│   ├── stage5_cache/images/    # &lt;sha256&gt;.png 분리 캐시 (30일 TTL)
+│   └── stage7_cache.db         # 썸네일 텍스트 후보 / 이미지 캐시
+├── .env                        # YOUTUBE_API_KEY, OPENAI_API_KEY (gitignore)
+└── output/                     # 단계별 산출물 (gitignore)
+    ├── &lt;query&gt;__&lt;ts&gt;.json      # Stage 0 결과
+    ├── stage1/&lt;id&gt;/            # brief.json + brief.md + patterns.json
+    ├── stage2/&lt;id&gt;/            # script.md + meta.json
+    ├── stage3/&lt;id&gt;/            # audio.mp3 + subtitles.srt + meta.json (scene_count + scene_durations 포함)
+    ├── stage4/&lt;id&gt;/            # storyboard.json + meta.json
+    ├── stage5/&lt;id&gt;/            # scenes/*.png + manifest.json
+    ├── stage6/&lt;id&gt;/            # final.mp4 + subtitles.srt + meta.json
+    └── stage7/&lt;id&gt;/            # variants/*.png + manifest.json</code></pre>
+
+    <div class="callout">
+      <strong>참고</strong> — 지금은 <strong>단일 패키지 + 다중 entry point</strong> 구조 (CLI 8개 등록). Stage 6 만 Python + Node (Remotion) 두 런타임을 같이 쓰고, 나머지는 Python 단일. 향후 코드량이 더 늘어나면 <code>packages/yt-*/</code> 모노레포 구조로 분리 검토. 각 <code>src/&lt;stage&gt;/</code> 폴더는 자체 <code>README.md</code> 를 가지며 입출력 계약 / CLI / 모듈 구조를 기술한다 (CLAUDE.md 규칙 1).
+    </div>
+  </section>
+
+</main>
+
+<div class="hint" id="hint">
+  <kbd>←</kbd><kbd>→</kbd> 또는 <kbd>1</kbd>~<kbd>9</kbd> 로 탭 전환
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  // Initialize Mermaid (don't auto-run; we run it when pipeline tab activates)
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'base',
+    themeVariables: {
+      fontFamily: "'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif",
+      primaryColor: '#eef2ff',
+      primaryTextColor: '#1f2937',
+      primaryBorderColor: '#6366f1',
+      lineColor: '#94a3b8',
+      tertiaryColor: '#f9fafb'
+    },
+    flowchart: {
+      curve: 'basis',
+      padding: 16,
+      nodeSpacing: 50,
+      rankSpacing: 60
+    }
+  });
+
+  const tabs = Array.from(document.querySelectorAll('.tab'));
+  const panels = Array.from(document.querySelectorAll('.panel'));
+  const order = tabs.map(t => t.dataset.tab);
+  let mermaidRendered = false;
+
+  async function ensureMermaid() {
+    if (mermaidRendered) return;
+    try {
+      await mermaid.run({ querySelector: '.mermaid' });
+      mermaidRendered = true;
+    } catch (e) {
+      console.error('Mermaid render failed:', e);
+    }
+  }
+
+  function activate(name, opts = {}) {
+    const valid = order.includes(name) ? name : order[0];
+    tabs.forEach(t => {
+      const isActive = t.dataset.tab === valid;
+      t.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      if (isActive && opts.scrollTab !== false) {
+        t.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+      }
+    });
+    panels.forEach(p => p.classList.toggle('active', p.id === valid));
+
+    // Update URL hash without triggering scroll
+    if (history.replaceState) {
+      history.replaceState(null, '', '#' + valid);
+    }
+
+    // Update document title
+    const tabEl = tabs.find(t => t.dataset.tab === valid);
+    if (tabEl) {
+      const label = tabEl.textContent.trim().replace(/^\d+\s*/, '');
+      document.title = `${label} · YouTube 영상 자동화 파이프라인`;
+    }
+
+    if (valid === 'pipeline') ensureMermaid();
+
+    if (opts.scrollTop !== false) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }
+
+  // Tab clicks
+  tabs.forEach(t => t.addEventListener('click', () => activate(t.dataset.tab)));
+
+  // Initial activation from URL hash
+  const initial = location.hash.slice(1);
+  activate(initial || 'overview', { scrollTop: false, scrollTab: false });
+
+  // Browser back/forward
+  window.addEventListener('hashchange', () => {
+    activate(location.hash.slice(1) || 'overview', { scrollTop: false });
+  });
+
+  // Keyboard navigation
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
+    const currentIdx = order.findIndex(n => document.getElementById(n).classList.contains('active'));
+
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      activate(order[(currentIdx + 1) % order.length]);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      activate(order[(currentIdx - 1 + order.length) % order.length]);
+    } else if (/^[1-9]$/.test(e.key)) {
+      const idx = parseInt(e.key, 10) - 1;
+      if (idx < order.length) {
+        e.preventDefault();
+        activate(order[idx]);
+      }
+    }
+  });
+
+  // Hide hint after first interaction
+  let hintHidden = false;
+  function hideHint() {
+    if (hintHidden) return;
+    hintHidden = true;
+    const hint = document.getElementById('hint');
+    if (hint) {
+      hint.style.transition = 'opacity 0.4s, transform 0.4s';
+      hint.style.opacity = '0';
+      hint.style.transform = 'translateY(8px)';
+      setTimeout(() => hint.remove(), 500);
+    }
+  }
+  tabs.forEach(t => t.addEventListener('click', hideHint, { once: true }));
+  document.addEventListener('keydown', hideHint, { once: true });
+  setTimeout(hideHint, 8000);
+</script>
+
+</body>
+</html>

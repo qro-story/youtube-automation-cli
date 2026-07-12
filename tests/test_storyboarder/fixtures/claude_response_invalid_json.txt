@@ -1,0 +1,3 @@
+<output>
+{ "broken": "no closing brace"
+</output>

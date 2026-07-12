@@ -1,0 +1,69 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--lh-base);
+  font-feature-settings: 'ss01', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+/* DESIGN.md §3 — 한국어 줄바꿈 표준 */
+body, p, h1, h2, h3, h4,
+.display, .display-bold,
+.panel-title, .sheet-title, .field-help,
+.text-pretty {
+  text-wrap: pretty;
+}
+
+/* Type utilities — prototype/app.css:121-123 */
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.display { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.01em; }
+.display-bold { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.015em; }
+.tabnum { font-variant-numeric: tabular-nums; }
+
+/* Color utilities */
+.muted { color: var(--text-muted); }
+.secondary { color: var(--text-secondary); }
+.amber { color: var(--accent-amber); }
+.warning-c { color: var(--status-warning); }
+.error-c { color: var(--status-error); }
+.success-c { color: var(--status-success); }
+.blueprint-c { color: var(--data-blueprint); }
+
+/* Spacing utilities */
+.spacer { flex: 1; }
+.gap-2 { gap: var(--s2); } .gap-3 { gap: var(--s3); }
+.gap-4 { gap: var(--s4); } .gap-6 { gap: var(--s6); }
+.gap-8 { gap: var(--s8); } .gap-12 { gap: var(--s12); }
+
+.row { display: flex; align-items: center; }
+.col { display: flex; flex-direction: column; }
+
+.divider {
+  height: 1px;
+  background: var(--border-hairline);
+  margin: 0;
+  border: 0;
+}
+
+/* Scrollbar — macOS native 톤이지만 dark 에 맞게 살짝 조정 */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--bg-elevated);
+  border-radius: var(--r-sm);
+  border: 3px solid var(--bg-base);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }

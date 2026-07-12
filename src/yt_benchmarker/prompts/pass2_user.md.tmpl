@@ -1,0 +1,25 @@
+# Source query
+
+{source_query}
+
+# Pattern Analysis (Pass 1 output)
+
+```json
+{patterns_json}
+```
+
+# Top 5 reference candidates (titles + outlier scores)
+
+```json
+{top_candidates_summary}
+```
+
+---
+
+위 분석을 바탕으로 다음 영상의 brief를 system prompt schema에 따라 생성하라. `<output>` 태그 사이에만 JSON으로 응답한다.
+
+특히 신경 써야 할 점:
+- `source_query`와 후보 제목/설명/Pass 1 근거에서 벗어난 주제로 확장하지 말 것
+- `key_talking_points`는 패턴 분석에서 도출된 구체적 주제여야 함 (일반론 금지)
+- `hook_first_5s`는 즉시 대본에 들어갈 수 있는 형태
+- `title_primary`는 분석된 패턴(숫자 포함, 호기심 유발 등)을 반영

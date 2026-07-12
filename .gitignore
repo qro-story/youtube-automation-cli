@@ -1,0 +1,62 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv
+.venv/
+
+# Project artifacts
+data/
+output/
+.env
+
+# Editor
+.vscode/
+.idea/
+
+# Brainstorming visual companion (gitignored — sessions persist locally)
+.superpowers/
+
+# OS
+.DS_Store
+
+# Stage 6 (Remotion + 산출물)
+remotion/node_modules/
+remotion/build/
+remotion/out/
+output/stage6/
+.gstack/
+
+# Tauri
+src-tauri/target/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+# Tauri generated
+src-tauri/gen/
+
+# Designer artifacts (zips)
+docs/design.zip
+
+# Prototype build artifacts (hi-fi 산출물 — 코드는 commit, 빌드 산출물만 ignore)
+prototype/*/node_modules/
+prototype/*/dist/
+prototype/*/build/
+prototype/*/.next/
+
+# Claude Code
+.claude/
+
+# Tauri 로컬 dev DB (사용자별 SQLite, commit 하지 않음)
+src-tauri/app.db
+
+# OMC / Playwright MCP 로컬 세션·캐시 (세션마다 다름)
+.omc/
+.playwright-mcp/
+
+# 임시 UI 검증 스크린샷 (필요 시 docs/ 로 옮겨 별도 commit)
+stage3-subtitle-ui-check.png

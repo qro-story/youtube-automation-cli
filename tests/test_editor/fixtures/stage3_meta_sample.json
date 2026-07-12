@@ -1,0 +1,9 @@
+{
+  "brief_id": "test-brief-2026-05-09",
+  "target_length_s": 10,
+  "target_type": "midform",
+  "style_tone": "calm explanation",
+  "scene_count": 3,
+  "scene_durations": [3, 4, 3],
+  "char_count": 120
+}

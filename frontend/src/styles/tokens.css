@@ -1,0 +1,99 @@
+:root {
+  /* Color · DESIGN.md §4 */
+  --bg-base: #0E0F12;
+  --bg-surface: #16181D;
+  --bg-elevated: #1F2229;
+  --bg-elevated-2: #262A33;
+
+  --text-primary: #E8E5DC;
+  --text-secondary: #B6B0A4;
+  --text-muted: #8C8478;
+
+  --accent-amber: #E8A341;
+  --accent-amber-dim: #8A6326;
+  --accent-amber-soft: rgba(232, 163, 65, 0.16);
+  --accent-amber-ring: rgba(232, 163, 65, 0.32);
+
+  --data-blueprint: #5C7E96;
+  --data-blueprint-soft: rgba(92, 126, 150, 0.18);
+
+  --status-success: #7BAA5C;
+  --status-warning: #D49443;
+  --status-error: #C9605E;
+  --status-error-soft: rgba(201, 96, 94, 0.14);
+  --status-queued: #5C7E96;
+  --status-cached: #8C8478;
+
+  --border-hairline: #2A2D34;
+  --border-strong: #3D414A;
+
+  /* Type · DESIGN.md §3 */
+  --font-display: 'Cabinet Grotesk', 'Pretendard', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  --font-body:    'Instrument Sans', 'Pretendard', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  --font-mono:    'IBM Plex Mono', 'D2Coding', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: 36px;
+  --text-display: 48px;
+
+  --lh-xs: 14px;
+  --lh-sm: 16px;
+  --lh-base: 20px;
+  --lh-md: 22px;
+  --lh-lg: 24px;
+  --lh-xl: 28px;
+  --lh-2xl: 34px;
+  --lh-3xl: 42px;
+
+  /* Space · DESIGN.md §5 */
+  --s1: 2px;
+  --s2: 4px;
+  --s3: 6px;
+  --s4: 8px;
+  --s6: 12px;
+  --s8: 16px;
+  --s12: 24px;
+  --s16: 32px;
+  --s24: 48px;
+
+  /* Radius · DESIGN.md §6. 12px+ bubble 금지. */
+  --r-xs: 2px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-pill: 9999px;
+
+  /* Layout */
+  --rail-width: 240px;
+  --feed-width: 320px;
+  --reading-column: 720px;
+  --dense-canvas: 980px;
+  --titlebar-h: 36px;
+  --menubar-h: 28px;
+  --bottombar-h: 36px;
+}
+
+/* Accent variants — DESIGN.md §4 */
+:root[data-accent="copper"] {
+  --accent-amber: #D88454;
+  --accent-amber-dim: #7A4A2E;
+  --accent-amber-soft: rgba(216, 132, 84, 0.16);
+  --accent-amber-ring: rgba(216, 132, 84, 0.32);
+}
+:root[data-accent="sodium"] {
+  --accent-amber: #F2C744;
+  --accent-amber-dim: #8C7220;
+  --accent-amber-soft: rgba(242, 199, 68, 0.16);
+  --accent-amber-ring: rgba(242, 199, 68, 0.32);
+}
+:root[data-accent="ember"] {
+  --accent-amber: #E07744;
+  --accent-amber-dim: #7E3F22;
+  --accent-amber-soft: rgba(224, 119, 68, 0.16);
+  --accent-amber-ring: rgba(224, 119, 68, 0.32);
+}

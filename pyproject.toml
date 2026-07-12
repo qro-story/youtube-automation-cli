@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yt-scraper"
+version = "0.1.0"
+description = "Step 0: viral candidate crawler for YouTube video automation pipeline"
+requires-python = ">=3.10"
+dependencies = [
+    "google-api-python-client>=2.100.0",
+    "python-dotenv>=1.0.0",
+    "youtube-transcript-api>=0.6.2",
+    "openai>=1.0.0",
+    "mutagen>=1.47.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-mock>=3.12.0",
+    "ruff>=0.1.0",
+    "Pillow>=10.0.0",
+]
+
+[project.scripts]
+yt-scraper = "yt_scraper.cli:main"
+yt-benchmarker = "yt_benchmarker.cli:main"
+yt-scriptwriter = "yt_scriptwriter.cli:main"
+yt-tts = "yt_tts.cli:main"
+yt-storyboarder = "yt_storyboarder.cli:main"
+yt-imager = "yt_imager.cli:main"
+yt-thumbnailer = "yt_thumbnailer.cli:main"
+yt-editor = "yt_editor.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+yt_benchmarker = ["prompts/*.md", "prompts/*.tmpl"]
+yt_scriptwriter = ["prompts/*.md", "prompts/*.tmpl"]
+yt_storyboarder = ["prompts/*.md", "prompts/*.tmpl"]
+yt_thumbnailer = ["prompts/*.md", "prompts/*.tmpl"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "integration: actual YouTube API calls (skip in CI)",
+]

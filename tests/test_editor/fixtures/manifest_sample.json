@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "brief_id": "test-brief-2026-05-09",
+  "yt_imager_version": "0.1.0",
+  "generated_at": "2026-05-09T00:00:00Z",
+  "engine": "gpt-image-2",
+  "model": "gpt-image-2",
+  "quality": "medium",
+  "aspect_ratio": "9:16",
+  "scene_count": 3,
+  "scenes": [
+    {
+      "scene_idx": 1,
+      "label": "씬 1: 인트로",
+      "filename": "scenes/scene_01.png",
+      "prompt_hash": "sha256:aaaa",
+      "cache_hit": false,
+      "retry_count": 0,
+      "elapsed_s": 12.3,
+      "bytes": 12345
+    },
+    {
+      "scene_idx": 2,
+      "label": "씬 2: 본론",
+      "filename": "scenes/scene_02.png",
+      "prompt_hash": "sha256:bbbb",
+      "cache_hit": false,
+      "retry_count": 0,
+      "elapsed_s": 11.5,
+      "bytes": 12345
+    },
+    {
+      "scene_idx": 3,
+      "label": "씬 3: 결론",
+      "filename": "scenes/scene_03.png",
+      "prompt_hash": "sha256:cccc",
+      "cache_hit": true,
+      "retry_count": 0,
+      "elapsed_s": 0.1,
+      "bytes": 12345
+    }
+  ],
+  "totals": {
+    "cache_hits": 1,
+    "retries": 0,
+    "elapsed_s": 23.9,
+    "estimated_cost_usd": 0.20
+  }
+}

@@ -1,0 +1,31 @@
+# Source query
+
+{source_query}
+
+# Number of candidates
+
+{n_candidates}
+
+# Candidates (Stage 0 output)
+
+```json
+{candidates_json}
+```
+
+# Transcripts
+
+`mode=raw_transcripts`이면 영상 ID를 키로, 자막 텍스트를 값으로 가지는 dict이다.
+`mode=digest_plus_evidence_chunks`이면 영상별 전체 요약 digest와 관련 근거 chunk만 들어 있다.
+`transcript_available=false`인 후보는 Candidates 안의 `description`을 영상 내용에 대한 보조 근거로 사용한다.
+
+```json
+{transcripts_json}
+```
+
+# Comments (--with-comments일 때만)
+
+{comments_section}
+
+---
+
+위 데이터를 보고 system prompt에 명시된 schema에 따라 JSON을 생성하라. `<output>` 태그 사이에만 응답한다.

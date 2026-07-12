@@ -1,0 +1,38 @@
+{
+  "brief_id": "ai-news-20260507-103000",
+  "generated_at": "2026-05-07T10:30:00Z",
+  "source_query": "AI 뉴스",
+  "source_candidates": 30,
+  "video_proposal": {
+    "title_primary": "GPT-5는 정말 출시될까? 5가지 핵심 정황",
+    "title_alternatives": [
+      "OpenAI가 숨기는 GPT-5 출시일의 비밀"
+    ],
+    "hook_first_5s": "지금부터 5분 안에 알려드리는 정황 5가지를 들으면, GPT-5 출시일이 더 이상 미스터리가 아닙니다.",
+    "topic_angle": "출시 지연의 진짜 이유",
+    "target_length_seconds": 480,
+    "target_type": "long",
+    "style_tone": "차분한 정보 전달 + 약간의 음모론",
+    "thumbnail_concept": "GPT-5 로고 + 빨간 X자",
+    "cta": "댓글로 본인의 GPT-5 출시일 예측"
+  },
+  "structure": [
+    {"section": "Hook", "duration_s": 8, "content": "5초 후킹"},
+    {"section": "Intro", "duration_s": 30, "content": "주제 소개"},
+    {"section": "Body 1: 정황 1~2", "duration_s": 120, "content": "정황 1, 2"},
+    {"section": "Body 2: 정황 3~4", "duration_s": 120, "content": "정황 3, 4"},
+    {"section": "Body 3: 정황 5", "duration_s": 90, "content": "정황 5"},
+    {"section": "Conclusion + CTA", "duration_s": 60, "content": "마무리"}
+  ],
+  "key_talking_points": [
+    "OpenAI 내부 leak"
+  ],
+  "analysis": {
+    "patterns_observed": ["8분, 훅 7초"]
+  },
+  "metadata": {
+    "captions_available": 25,
+    "comments_analyzed": 0,
+    "analyzed_videos": 30
+  }
+}

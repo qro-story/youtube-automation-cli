@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>YT Auto · TUI Hi‑Fi (Tweak‑first Hi‑Fi)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="app.css" />
+<style>
+  html, body { background: #d9d6d0; }
+  body { margin: 0; }
+</style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="design-canvas.jsx"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="components.jsx"></script>
+<script type="text/babel" src="stage-0.jsx"></script>
+<script type="text/babel" src="stage-1.jsx"></script>
+<script type="text/babel" src="stage-2.jsx"></script>
+<script type="text/babel" src="stage-3.jsx"></script>
+<script type="text/babel" src="stage-4.jsx"></script>
+<script type="text/babel" src="stage-5.jsx"></script>
+<script type="text/babel" src="stage-6.jsx"></script>
+<script type="text/babel" src="stage-7.jsx"></script>
+<script type="text/babel" src="projects-dashboard.jsx"></script>
+
+<script type="text/babel">
+
+// ────────────────────────────────────────────────
+// Tweaks defaults — tweakable via the floating Tweaks panel
+// ────────────────────────────────────────────────
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "accent": "#5dd39e",
+  "background": "#1a2030",
+  "density": "comfortable",
+  "ledStyle": "amber",
+  "monoFont": "IBM Plex Mono"
+}/*EDITMODE-END*/;
+
+// ────────────────────────────────────────────────
+// AppFrame — wraps a stage panel inside the macOS-ish window chrome
+// ────────────────────────────────────────────────
+const AppFrame = ({ children, stageIdx = 0, feed = DEFAULT_FEED }) => (
+  <Window title="yt-auto · automation studio" path="~/projects/ai-news-20260507-103000">
+    <div style={{ display: 'flex', height: '100%' }}>
+      <StageRail activeStage={stageIdx} />
+      {children}
+      <ActivityFeed entries={feed} />
+    </div>
+  </Window>
+);
+
+// HomeFrame — workspace-level shell (no per-project stage rail)
+const HomeFrame = ({ children, active = 'all' }) => (
+  <Window title="yt-auto · home" path="~/yt-auto">
+    <div style={{ display: 'flex', height: '100%' }}>
+      <HomeRail active={active} />
+      {children}
+    </div>
+  </Window>
+);
+
+// ────────────────────────────────────────────────
+// Sheet wrapper — used to show modal sheets in their own artboards.
+// Renders the sheet on a dimmed window backdrop so it reads as overlay.
+// ────────────────────────────────────────────────
+const SheetArtboard = ({ children, stageIdx = 0 }) => (
+  <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+    <Window title="yt-auto · automation studio" path="~/projects/ai-news-20260507-103000">
+      <div style={{ display: 'flex', height: '100%', filter: 'blur(2px) brightness(0.55)' }}>
+        <StageRail activeStage={stageIdx} />
+        <main className="col" style={{ flex: 1, background: 'var(--bg-base)' }}/>
+        <ActivityFeed entries={DEFAULT_FEED} />
+      </div>
+    </Window>
+    <div style={{
+      position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+      background: 'rgba(0,0,0,0.35)', backdropFilter: 'blur(1px)',
+    }}>
+      {children}
+    </div>
+  </div>
+);
+
+// ────────────────────────────────────────────────
+// CmdK palette artboard — small standalone fragment
+// ────────────────────────────────────────────────
+const CmdKPalette = () => {
+  const items = [
+    { kbd: '⌘1', label: 'Switch to Stage 0 · Discovery', cli: 'yt-auto stage0' },
+    { kbd: '⌘2', label: 'Switch to Stage 1 · Benchmarker', cli: 'yt-auto stage1' },
+    { kbd: '⌘3', label: 'Switch to Stage 2 · Scriptwriter', cli: 'yt-auto stage2' },
+    { kbd: '⌘N', label: 'New Run for current stage', cli: '--new' },
+    { kbd: '⌘O', label: 'Open recent input…', cli: '--open' },
+    { kbd: '⌘R', label: 'Re-run last command', cli: '--rerun' },
+    { kbd: '⌘.', label: 'Stop current run', cli: 'kill' },
+  ];
+  return (
+    <div style={{
+      width: 520, background: 'var(--bg-surface)', border: '1px solid var(--border-strong)',
+      borderRadius: 6, boxShadow: '0 24px 64px rgba(0,0,0,0.6)', overflow: 'hidden',
+      fontFamily: 'var(--font-mono)',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px', borderBottom: '1px solid var(--border-hairline)' }}>
+        <span style={{ color: 'var(--accent-amber)', fontWeight: 700 }}>›</span>
+        <input className="search-input" defaultValue="stage" placeholder="Search commands…"
+          style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text-primary)', fontSize: 14, padding: 0 }} />
+        <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>7 results</span>
+      </div>
+      <div style={{ padding: 6 }}>
+        {items.map((it, i) => (
+          <div key={i} style={{
+            display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 4,
+            background: i === 1 ? 'var(--accent-amber-soft)' : 'transparent',
+            borderLeft: i === 1 ? '2px solid var(--accent-amber)' : '2px solid transparent',
+          }}>
+            <Kbd>{it.kbd}</Kbd>
+            <span style={{ flex: 1, fontSize: 13, color: 'var(--text-primary)', fontFamily: 'var(--font-display)' }}>{it.label}</span>
+            <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>{it.cli}</span>
+          </div>
+        ))}
+      </div>
+      <div style={{ padding: '8px 14px', borderTop: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-muted)' }}>
+        <span><Kbd>↑↓</Kbd> navigate · <Kbd>↵</Kbd> run · <Kbd>esc</Kbd> close</span>
+        <span className="mono">⌘K palette</span>
+      </div>
+    </div>
+  );
+};
+
+// ────────────────────────────────────────────────
+// Inline error toast artboard
+// ────────────────────────────────────────────────
+const ErrorToast = () => (
+  <div style={{
+    width: 460, background: 'var(--bg-surface)', border: '1px solid var(--status-error)',
+    borderLeft: '4px solid var(--status-error)', borderRadius: 4,
+    boxShadow: '0 12px 32px rgba(0,0,0,0.5)', padding: 14, display: 'flex', gap: 12,
+  }}>
+    <div style={{ flexShrink: 0, color: 'var(--status-error)', fontSize: 18, fontFamily: 'var(--font-mono)' }}>!</div>
+    <div style={{ flex: 1 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 14 }}>QuotaExceededError</span>
+        <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>10:42:18</span>
+      </div>
+      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
+        YouTube Data API v3 일일 quota 10,000 units 초과. 자정 PT 에 리셋됩니다.
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+        <button className="btn ghost sm">Use cache</button>
+        <button className="btn ghost sm">View quota dashboard</button>
+        <button className="btn ghost sm" style={{ marginLeft: 'auto', color: 'var(--text-muted)' }}>Dismiss</button>
+      </div>
+    </div>
+  </div>
+);
+
+// ────────────────────────────────────────────────
+// Tweaks Panel
+// ────────────────────────────────────────────────
+const Tweaks = () => {
+  const [tweaks, setTweak] = useTweaks(TWEAK_DEFAULTS);
+
+  // Apply tweaks to CSS vars on root
+  React.useEffect(() => {
+    const r = document.documentElement;
+    r.style.setProperty('--accent-amber', tweaks.accent);
+    r.style.setProperty('--accent-amber-dim', tweaks.accent + '88');
+    r.style.setProperty('--accent-amber-soft', tweaks.accent + '18');
+    r.style.setProperty('--bg-base', tweaks.background);
+    r.style.setProperty('--font-mono', `"${tweaks.monoFont}", ui-monospace, monospace`);
+  }, [tweaks]);
+
+  return (
+    <TweaksPanel title="Tweaks">
+      <TweakSection title="Visual">
+        <TweakColor
+          label="Accent"
+          value={tweaks.accent}
+          onChange={(v) => setTweak('accent', v)}
+          options={['#d97757', '#e6a83a', '#5dd39e', '#7aa2f7', '#c397ff']}
+        />
+        <TweakColor
+          label="Background"
+          value={tweaks.background}
+          onChange={(v) => setTweak('background', v)}
+          options={['#1a1714', '#0e0d0c', '#1a2030', '#151515']}
+        />
+        <TweakSelect
+          label="Mono font"
+          value={tweaks.monoFont}
+          onChange={(v) => setTweak('monoFont', v)}
+          options={['JetBrains Mono', 'IBM Plex Mono', 'SF Mono', 'Berkeley Mono']}
+        />
+      </TweakSection>
+      <TweakSection title="System">
+        <TweakRadio
+          label="Density"
+          value={tweaks.density}
+          onChange={(v) => setTweak('density', v)}
+          options={['compact', 'comfortable']}
+        />
+        <TweakRadio
+          label="LED style"
+          value={tweaks.ledStyle}
+          onChange={(v) => setTweak('ledStyle', v)}
+          options={['amber', 'green']}
+        />
+      </TweakSection>
+    </TweaksPanel>
+  );
+};
+
+// ────────────────────────────────────────────────
+// Main canvas composition
+// ────────────────────────────────────────────────
+const App = () => (
+  <>
+    <DesignCanvas>
+      {/* SECTION HOME — Projects dashboard (workspace-level) */}
+      <DCSection id="home" title="00 · Home — projects dashboard"
+        subtitle="Workspace view. Lands here on app open. Click a project to enter its stage flow.">
+        <DCArtboard id="home-default" label="Home · all projects" width={1440} height={900}>
+          <HomeFrame active="all"><ProjectsDashboard state="default" /></HomeFrame>
+        </DCArtboard>
+        <DCArtboard id="home-empty" label="Home · empty workspace" width={1440} height={900}>
+          <HomeFrame active="all"><ProjectsDashboard state="empty" /></HomeFrame>
+        </DCArtboard>
+      </DCSection>
+
+      {/* SECTION 0 — Hero: full main flow ready-to-Adopt */}
+      <DCSection id="hero" title="00 · Main flow"
+        subtitle="Stage 0 → 1 → 2. The 'happy path'. Hover any artboard for grip + expand.">
+        <DCArtboard id="s0-results" label="Stage 0 · 30 candidates loaded" width={1280} height={820}>
+          <AppFrame stageIdx={0} feed={DEFAULT_FEED}>
+            <Stage0Grid state="results" />
+          </AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s1-complete" label="Stage 1 · patterns + brief" width={1280} height={820}>
+          <AppFrame stageIdx={1} feed={DEFAULT_FEED.slice(0, 5).concat([
+            { t: '10:39:14', kind: 'success', stage: 'S1', msg: 'patterns.json saved · 8 patterns', file: 'patterns.json' },
+            { t: '10:39:48', kind: 'success', stage: 'S1', msg: 'brief.json saved · ready to adopt' },
+          ])}>
+            <Stage1Split state="complete" />
+          </AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s2-complete" label="Stage 2 · script editor" width={1280} height={820}>
+          <AppFrame stageIdx={2} feed={DEFAULT_FEED.slice(0, 4).concat([
+            { t: '10:41:02', kind: 'info',    stage: 'S2', msg: 'cmd: yt-auto stage2 --brief ai-news-...json' },
+            { t: '10:41:48', kind: 'success', stage: 'S2', msg: 'oneshot.md saved · 488s · 6 scenes', file: 'oneshot.md' },
+          ])}>
+            <Stage2Editor state="complete" />
+          </AppFrame>
+        </DCArtboard>
+      </DCSection>
+
+      {/* SECTION 1 — Stage 0 states */}
+      <DCSection id="stage-0" title="01 · Stage 0 — discovery"
+        subtitle="From new-search sheet to results, plus quota / empty / cache states.">
+        <DCArtboard id="s0-newsearch-idle" label="New Search sheet · idle" width={1280} height={820}>
+          <SheetArtboard stageIdx={0}><Stage0NewSearch state="idle" /></SheetArtboard>
+        </DCArtboard>
+        <DCArtboard id="s0-newsearch-quota" label="New Search · quota warning" width={1280} height={820}>
+          <SheetArtboard stageIdx={0}><Stage0NewSearch state="quota-warn" /></SheetArtboard>
+        </DCArtboard>
+        <DCArtboard id="s0-loading" label="Stage 0 · loading 30 videos" width={1280} height={820}>
+          <AppFrame stageIdx={0}><Stage0Grid state="loading" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s0-empty" label="Stage 0 · empty state" width={1280} height={820}>
+          <AppFrame stageIdx={0}><Stage0Grid state="empty" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s0-cache" label="Stage 0 · cache hit (instant)" width={1280} height={820}>
+          <AppFrame stageIdx={0}><Stage0Grid state="cache" /></AppFrame>
+        </DCArtboard>
+      </DCSection>
+
+      {/* SECTION 2 — Stage 1 states */}
+      <DCSection id="stage-1" title="02 · Stage 1 — benchmarker"
+        subtitle="Two-pass run: pattern extract → brief draft. Pass-isolated retry on Pass 2 failure.">
+        <DCArtboard id="s1-newrun" label="New Run sheet · Stage 1" width={1280} height={820}>
+          <SheetArtboard stageIdx={1}><Stage1NewRun /></SheetArtboard>
+        </DCArtboard>
+        <DCArtboard id="s1-pass1" label="Pass 1 running · pattern extract" width={1280} height={820}>
+          <AppFrame stageIdx={1}><Stage1Split state="pass1-loading" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s1-pass2" label="Pass 2 running · brief draft" width={1280} height={820}>
+          <AppFrame stageIdx={1}><Stage1Split state="pass2-loading" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s1-error" label="Pass 2 ParseError · resumable" width={1280} height={820}>
+          <AppFrame stageIdx={1}><Stage1Split state="error" /></AppFrame>
+        </DCArtboard>
+      </DCSection>
+
+      {/* SECTION 3 — Stage 2 states */}
+      <DCSection id="stage-2" title="03 · Stage 2 — scriptwriter"
+        subtitle="Oneshot generation. Scene rail enforces target ±20% length budget.">
+        <DCArtboard id="s2-newrun" label="New Run sheet · Stage 2" width={1280} height={820}>
+          <SheetArtboard stageIdx={2}><Stage2NewRun /></SheetArtboard>
+        </DCArtboard>
+        <DCArtboard id="s2-generating" label="Generating · Claude streaming" width={1280} height={820}>
+          <AppFrame stageIdx={2}><Stage2Editor state="generating" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s2-cache" label="Cache hit · 12분 전" width={1280} height={820}>
+          <AppFrame stageIdx={2}><Stage2Editor state="cache" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s2-length-over" label="Length over · Send disabled" width={1280} height={820}>
+          <AppFrame stageIdx={2}><Stage2Editor state="length-over" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s2-format-error" label="FormatValidationError · retry" width={1280} height={820}>
+          <AppFrame stageIdx={2}><Stage2Editor state="format-error" /></AppFrame>
+        </DCArtboard>
+      </DCSection>
+
+      {/* SECTION 3.5 — Stage 3 states */}
+      <DCSection id="stage-3" title="04 · Stage 3 — TTS"
+        subtitle="Per-scene synthesis. Inspector lets you scrub waveform + tweak voice/speed/pitch.">
+        <DCArtboard id="s3-newrun" label="New Run sheet · Stage 3" width={1280} height={820}>
+          <SheetArtboard stageIdx={3}><Stage3NewRun /></SheetArtboard>
+        </DCArtboard>
+        <DCArtboard id="s3-complete" label="Complete · 6 scenes synthesized" width={1280} height={820}>
+          <AppFrame stageIdx={3}><Stage3Editor state="complete" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s3-generating" label="Generating · scene 3/6" width={1280} height={820}>
+          <AppFrame stageIdx={3}><Stage3Editor state="generating" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s3-partial" label="Partial · 4 of 6 ok · retry rest" width={1280} height={820}>
+          <AppFrame stageIdx={3}><Stage3Editor state="partial" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s3-cache" label="Cache hit" width={1280} height={820}>
+          <AppFrame stageIdx={3}><Stage3Editor state="cache" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s3-error" label="Voice unavailable · auto-migrate" width={1280} height={820}>
+          <AppFrame stageIdx={3}><Stage3Editor state="voice-error" /></AppFrame>
+        </DCArtboard>
+      </DCSection>
+
+      {/* SECTION 3.6 — Stage 4 states */}
+      <DCSection id="stage-4" title="05 · Stage 4 — Storyboarder"
+        subtitle="Shot-card grid + scene scrubber strip. Safety pass auto-flags brand-logo prompts.">
+        <DCArtboard id="s4-newrun" label="New Run sheet · Stage 4" width={1280} height={820}>
+          <SheetArtboard stageIdx={4}><Stage4NewRun /></SheetArtboard>
+        </DCArtboard>
+        <DCArtboard id="s4-complete" label="Complete · 9 shots boarded" width={1280} height={820}>
+          <AppFrame stageIdx={4}><Stage4Editor state="complete" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s4-generating" label="Generating · streaming shots" width={1280} height={820}>
+          <AppFrame stageIdx={4}><Stage4Editor state="generating" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s4-safety" label="Safety flag · 1 shot needs review" width={1280} height={820}>
+          <AppFrame stageIdx={4}><Stage4Editor state="safety" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s4-cache" label="Cache hit" width={1280} height={820}>
+          <AppFrame stageIdx={4}><Stage4Editor state="cache" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s4-error" label="Schema validation error" width={1280} height={820}>
+          <AppFrame stageIdx={4}><Stage4Editor state="error" /></AppFrame>
+        </DCArtboard>
+      </DCSection>
+
+      {/* SECTION 3.7 — Stage 5 states */}
+      <DCSection id="stage-5" title="06 · Stage 5 — Imager"
+        subtitle="9-shot generation grid. Per-shot retry, seed lock, and a token-cost ledger.">
+        <DCArtboard id="s5-newrun" label="New Run sheet · Stage 5" width={1280} height={820}>
+          <SheetArtboard stageIdx={5}><Stage5NewRun /></SheetArtboard>
+        </DCArtboard>
+        <DCArtboard id="s5-complete" label="Complete · 9 stills rendered" width={1280} height={820}>
+          <AppFrame stageIdx={5}><Stage5Editor state="complete" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s5-generating" label="Generating · 5/9 streaming" width={1280} height={820}>
+          <AppFrame stageIdx={5}><Stage5Editor state="generating" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s5-partial" label="Partial · 1 failed · retry" width={1280} height={820}>
+          <AppFrame stageIdx={5}><Stage5Editor state="partial" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s5-cache" label="Cache hit · re-use stills" width={1280} height={820}>
+          <AppFrame stageIdx={5}><Stage5Editor state="cache" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s5-error" label="Provider 429 · backoff" width={1280} height={820}>
+          <AppFrame stageIdx={5}><Stage5Editor state="error" /></AppFrame>
+        </DCArtboard>
+      </DCSection>
+
+      {/* SECTION 3.8 — Stage 6 states */}
+      <DCSection id="stage-6" title="07 · Stage 6 — Editor"
+        subtitle="Timeline + render queue. Multi-track preview with FFmpeg job runner.">
+        <DCArtboard id="s6-newrun" label="New Run sheet · Stage 6" width={1280} height={820}>
+          <SheetArtboard stageIdx={6}><Stage6NewRun /></SheetArtboard>
+        </DCArtboard>
+        <DCArtboard id="s6-review" label="Preview · review before render" width={1280} height={820}>
+          <AppFrame stageIdx={6}><Stage6Editor state="review" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s6-rendering" label="Rendering · 57% · ETA 0:43" width={1280} height={820}>
+          <AppFrame stageIdx={6}><Stage6Editor state="rendering" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s6-complete" label="Complete · final-1080p.mp4" width={1280} height={820}>
+          <AppFrame stageIdx={6}><Stage6Editor state="complete" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s6-cache" label="Cache hit · 22분 전" width={1280} height={820}>
+          <AppFrame stageIdx={6}><Stage6Editor state="cache" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s6-error" label="FFmpegError 137 · OOM" width={1280} height={820}>
+          <AppFrame stageIdx={6}><Stage6Editor state="error" /></AppFrame>
+        </DCArtboard>
+      </DCSection>
+
+      {/* SECTION 3.9 — Stage 7 states */}
+      <DCSection id="stage-7" title="08 · Stage 7 — Thumbnailer"
+        subtitle="6 variant grid + per-variant CTR predictor + auto A/B test plan. Brand-kit aware.">
+        <DCArtboard id="s7-newrun" label="New Run sheet · Stage 7" width={1280} height={820}>
+          <SheetArtboard stageIdx={7}><Stage7NewRun /></SheetArtboard>
+        </DCArtboard>
+        <DCArtboard id="s7-complete" label="Complete · 6 thumbs · A picked" width={1280} height={820}>
+          <AppFrame stageIdx={7}><Stage7Thumbnailer state="complete" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s7-generating" label="Generating · 2/6 streaming" width={1280} height={820}>
+          <AppFrame stageIdx={7}><Stage7Thumbnailer state="generating" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s7-partial" label="Partial · D failed · retry" width={1280} height={820}>
+          <AppFrame stageIdx={7}><Stage7Thumbnailer state="partial" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s7-approved" label="Winner approved · ready to publish" width={1280} height={820}>
+          <AppFrame stageIdx={7}><Stage7Thumbnailer state="approved" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s7-cache" label="Cache hit · 6분 전" width={1280} height={820}>
+          <AppFrame stageIdx={7}><Stage7Thumbnailer state="cache" /></AppFrame>
+        </DCArtboard>
+        <DCArtboard id="s7-error" label="BrandKitMissing · resumable" width={1280} height={820}>
+          <AppFrame stageIdx={7}><Stage7Thumbnailer state="error" /></AppFrame>
+        </DCArtboard>
+      </DCSection>
+
+      {/* SECTION 4 — System fragments */}
+      <DCSection id="fragments" title="04 · System fragments"
+        subtitle="Cross-cutting UI: ⌘K palette, error toast.">
+        <DCArtboard id="cmdk" label="⌘K command palette" width={620} height={400}>
+          <div style={{ width: '100%', height: '100%', background: 'var(--bg-base)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+            <CmdKPalette />
+          </div>
+        </DCArtboard>
+        <DCArtboard id="toast" label="Error toast (system)" width={560} height={200}>
+          <div style={{ width: '100%', height: '100%', background: 'var(--bg-base)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+            <ErrorToast />
+          </div>
+        </DCArtboard>
+      </DCSection>
+    </DesignCanvas>
+
+    <Tweaks />
+  </>
+);
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+
+</body>
+</html>
